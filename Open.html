@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>豐洲國小 AI智慧任意門挑戰王</title>
+<style>
+:root {
+    --doraemon-pink: #ff5c8a;
+    --doraemon-pink-dark: #d81b60;
+    --portal-blue: #00e5ff;
+}
+
+body {
+    margin: 0;
+    font-family: "Helvetica Neue", Helvetica, Arial, "Microsoft JhengHei", sans-serif;
+    background: radial-gradient(circle at center, #0d1b2a 0%, #010409 100%);
+    min-height: 100vh;
+    color: #fff;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* 擬真星空背景 */
+.space-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image: 
+        radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px),
+        radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 30px),
+        radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 40px);
+    background-size: 550px 550px, 350px 350px, 250px 250px;
+    background-position: 0 0, 40px 60px, 130px 270px;
+    opacity: 0.6;
+}
+
+/* 煙火 Canvas */
+#fwCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 800px;
+    padding: 20px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+h1 {
+    font-size: 2.5rem;
+    margin-bottom: 5px;
+    color: #fff;
+    text-shadow: 0 0 10px #00d2ff, 0 0 20px #00d2ff;
+}
+
+.subtitle {
+    font-size: 1.1rem;
+    color: #e0e0e0;
+    margin-bottom: 20px;
+}
+
+/* 進度條 */
+.progress-container {
+    width: 90%;
+    max-width: 500px;
+    background: rgba(255, 255, 255, 0.1);
+    height: 16px;
+    border-radius: 8px;
+    margin: 0 auto 25px auto;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.progress-bar {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    transition: width 0.5s ease;
+}
+
+/* 3D 牌卡區域 */
+.cards-area {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    perspective: 1000px;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+}
+
+.card-container {
+    width: 180px;
+    height: 260px;
+    position: relative;
+}
+
+.card {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    transform-style: preserve-3d;
+    transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.card.flipped {
+    transform: rotateY(180deg);
+}
+
+.card-face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 15px;
+    backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+}
+
+/* 正面樣式 */
+.card-front {
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    color: #fff;
+}
+
+.card-front .icon {
+    font-size: 3.5rem;
+    margin-bottom: 15px;
+    filter: drop-shadow(0 0 10px rgba(255,255,255,0.3));
+}
+
+.card-front .title {
+    font-size: 1.3rem;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+/* 背面樣式 */
+.card-back {
+    background: #ffffff;
+    color: #333;
+    transform: rotateY(180deg);
+    justify-content: space-between;
+}
+
+.question-text {
+    font-size: 1.1rem;
+    font-weight: bold;
+    color: #1a237e;
+    line-height: 1.4;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.result-badge {
+    width: 100%;
+    padding: 6px 0;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: bold;
+    color: #fff;
+    display: none;
+}
+
+/* 狀態顏色 */
+.correct { background-color: #2e7d32 !important; color: white !important; }
+.wrong { background-color: #c62828 !important; color: white !important; }
+
+/* 控制面板 */
+.control-panel {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 15px;
+    padding: 20px;
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 25px;
+}
+
+.status-msg {
+    font-size: 1.1rem;
+    margin-bottom: 15px;
+    min-height: 27px;
+    color: #ffca28;
+}
+
+/* 按鈕群組排版 */
+.btn-group {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.btn {
+    padding: 12px 30px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 30px;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+}
+
+.btn:disabled {
+    background: #555 !important;
+    color: #aaa !important;
+    box-shadow: none !important;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+#micBtn {
+    background: linear-gradient(135deg, #00c853 0%, #009624 100%);
+    box-shadow: 0 5px 15px rgba(0,200,83,0.4);
+}
+
+#micBtn:hover:not(:disabled) {
+    box-shadow: 0 7px 20px rgba(0,200,83,0.6);
+}
+
+#micBtn.recording {
+    background: linear-gradient(135deg, #d50000 0%, #9b0000 100%);
+    box-shadow: 0 5px 15px rgba(213,0,0,0.4);
+    animation: pulse 1.5s infinite;
+}
+
+#resetBtn {
+    background: linear-gradient(135deg, #0288d1 0%, #01579b 100%);
+    box-shadow: 0 5px 15px rgba(2,136,209,0.4);
+}
+
+#resetBtn:hover {
+    box-shadow: 0 7px 20px rgba(2,136,209,0.6);
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+.score-board {
+    font-size: 1.2rem;
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+/* Doraemon 任意門樣式 */
+.door-container {
+    display: none;
+    margin: 30px auto;
+    animation: fadeIn 1s ease forwards;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.anywhere-door {
+    width: 160px;
+    height: 240px;
+    background-color: var(--doraemon-pink);
+    border: 8px solid var(--doraemon-pink-dark);
+    border-radius: 12px 12px 4px 4px;
+    margin: 0 auto;
+    position: relative;
+    cursor: pointer;
+    box-shadow: 0 0 30px rgba(255, 92, 138, 0.6);
+    transition: all 0.5s ease;
+    overflow: hidden;
+}
+
+/* 門內傳送門動畫 */
+.anywhere-door::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-radial-gradient(circle, #000 0%, var(--portal-blue) 10%, #002f6c 20%);
+    background-size: 200% 200%;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    animation: portalWave 3s linear infinite;
+    z-index: 1;
+}
+
+@keyframes portalWave {
+    0% { background-position: 0% 0%; }
+    100% { background-position: 100% 100%; }
+}
+
+/* 門把 */
+.door-knob {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    background-color: #ffd700;
+    border-radius: 50%;
+    border: 1px solid #b79500;
+    z-index: 3;
+    transition: transform 0.5s ease;
+}
+
+/* 開門狀態 */
+.anywhere-door.open::before {
+    opacity: 1;
+}
+
+.anywhere-door.open {
+    box-shadow: 0 0 50px var(--portal-blue);
+    border-color: #fff;
+}
+
+/* 響應式 RWD 調整 */
+@media (max-width: 600px) {
+    h1 { font-size: 1.8rem; }
+    .card-container { width: 140px; height: 210px; }
+    .card-face { padding: 10px; }
+    .card-front .icon { font-size: 2.5rem; }
+    .card-front .title { font-size: 1.1rem; }
+    .question-text { font-size: 0.95rem; }
+    .btn-group { flex-direction: column; gap: 10px; }
+    .btn { width: 100%; padding: 12px 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="space-bg"></div>
+<canvas id="fwCanvas"></canvas>
+
+<div class="container">
+    <h1>🚪 AI智慧任意門挑戰王 🚪</h1>
+    <div class="subtitle">連續完成 3 張牌卡挑戰，答對 2 題以上即可開啟任意門！</div>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="cards-area" id="cardsArea"></div>
+
+    <div class="control-panel">
+        <div class="status-msg" id="statusMsg">請點擊第一張牌卡開始挑戰</div>
+        <div class="btn-group">
+            <button id="micBtn" class="btn" disabled>🎤 開始回答</button>
+            <button id="resetBtn" class="btn">🔄 再次挑戰</button>
+        </div>
+        <div class="score-board" id="scoreBoard">目前進度：0 / 3 | 答對：0</div>
+    </div>
+
+    <div class="door-container" id="doorContainer">
+        <h2>🎉 恭喜過關！任意門已開啟！</h2>
+        <div class="anywhere-door" id="anywhereDoor">
+            <div class="door-knob"></div>
+        </div>
+        <p style="margin-top:15px; color:#ffca28; font-weight:bold;">點擊任意門進入下一關卡！</p>
+    </div>
+</div>
+
+<script>
+// --- 完整豐富題庫（目前每類20題，您可以自行往下加到30題以上，免修程式碼） ---
+const questionBank = {
+    english: [
+        ["Good morning", "good morning"], ["Thank you", "thank you"], ["How are you", "how are you"], ["See you later", "see you later"], ["Happy birthday", "happy birthday"],
+        ["What time is it", "what time is it"], ["You are welcome", "you are welcome"], ["Have a nice day", "have a nice day"], ["Nice to meet you", "nice to meet you"], ["Don't worry", "don't worry"],
+        ["Open your book", "open your book"], ["Close the door", "close the door"], ["Raise your hand", "raise your hand"], ["Stand up please", "stand up please"], ["Sit down please", "sit down please"],
+        ["What is your name", "what is your name"], ["Where are you from", "where are you from"], ["I am sorry", "i am sorry"], ["Excuse me", "excuse me"], ["Follow your dreams", "follow your dreams"]
+    ],
+    poem: [
+        ["床前明月光", "疑是地上霜"], ["春眠不覺曉", "處處聞啼鳥"], ["白日依山盡", "黃河入海流"], ["慈母手中線", "遊子身上衣"], ["紅豆生南國", "春來發幾枝"],
+        ["獨在異鄉為異客", "每逢佳節倍思親"], ["舉頭望明月", "低頭思故鄉"], ["欲窮千里目", "更上一層樓"], ["誰知盤中餐", "粒粒皆辛苦"], ["松下問童子", "言師採藥去"],
+        ["少小離家老大回", "鄉音無改鬢毛衰"], ["清明時節雨紛紛", "路上行人欲斷魂"], ["夜來風雨聲", "花落知多少"], ["不識廬山真面目", "只緣身在此山中"], ["野火燒不盡", "春風吹又生"],
+        ["孤帆遠影碧空盡", "唯見長江天際流"], ["落紅不是無情物", "化作春泥更護花"], ["勸君更盡一杯酒", "西出陽關無故人"], ["葡萄美酒夜光杯", "欲飲琵琶馬上催"], ["兩岸猿聲啼不住", "輕舟已過萬重山"]
+    ],
+    idiom: [
+        ["形容一舉兩得", "一石二鳥"], ["守在樹旁，等待兔子", "守株待兔"], ["形容說話做事毫不費力", "輕而易舉"], ["比喻模仿不成反而出醜", "畫虎不成反類犬"], ["形容情況非常危急", "千鈞一髮"],
+        ["形容人很少，寥寥無幾", "屈指可數"], ["比喻多此一舉，弄巧成拙", "畫蛇添足"], ["形容文章文筆絕佳", "妙筆生花"], ["比喻隱藏本領，不露鋒芒", "大智若愚"], ["形容意志堅定，不肯屈服", "百折不撓"],
+        ["形容彼此志趣投合", "志同道合"], ["比喻事先做好準備", "未雨綢繆"], ["比喻只要有恆心，事情就能成功", "鐵杵磨成針"], ["形容高朋滿座，非常熱鬧", "座無虛席"], ["比喻沒有真才實學的人冒充通才", "濫竽充數"],
+        ["形容對人說話沒看對象", "對牛彈琴"], ["比喻眼光短淺，見識狹小", "井底之蛙"], ["形容心思靈敏，一想就通", "心領神會"], ["形容非常高興、興奮的樣子", "手舞足蹈"], ["形容非常思念，日子過得很慢", "度日如年"]
+    ],
+    math: [
+        ["12加15等於多少", "27"], ["5乘以8等於多少", "40"], ["100減37等於多少", "63"], ["72除以8等於多少", "9"], ["三角形內角和是多少度", "180度"],
+        ["四邊等長且四角直角的圖形", "正方形"], ["直角是多少度", "90度"], ["一小時有多少分鐘", "60分鐘"], ["一公里等於多少公尺", "1000公尺"], ["平角是多少度", "180度"],
+        ["圓周率大約是多少", "3.14"], ["25的4倍是多少", "100"], ["一個星期有多少小時", "168小時"], ["最小的質數是多少", "2"], ["正方體有多少個面", "6個面"],
+        ["九九乘法九七是多少", "63"], ["15與20的最小公倍數", "60"], ["半徑五公分的圓形直徑是多少", "10公分"], ["三分之一加三分之一是多少", "三分之二"], ["一加到十的總和是多少", "55"]
+    ],
+    knowledge: [
+        ["發現萬有引力的科學家", "牛頓"], ["臺灣最高山", "玉山"], ["世界上面積最大的海洋", "太平洋"], ["地球自轉一圈需要多少時間", "一天"], ["植物進行光合作用主要需要什麼光", "太陽光"],
+        ["人體最大的器官是什麼", "皮膚"], ["水的化學符號是什麼", "H2O"], ["樂器之王指的是什麼", "鋼琴"], ["蝴蝶發育的四個階段最後是", "成蟲"], ["端午節傳統上會吃什麼食物", "粽子"],
+        ["光速和音速哪一個比較快", "光速"], ["哪顆行星被稱為紅色星球", "火星"], ["蜜蜂採蜜後釀造的是什麼", "蜂蜜"], ["世界第一高峰是什麼山", "聖母峰"], ["臺灣在哪一個大洋的邊緣", "太平洋"],
+        ["彩虹一共有幾種顏色", "七種"], ["網際網路的英文簡稱是什麼", "WWW"], ["指南針的指針通常指向哪裡", "南方"], ["大熊座當中最著名的七顆星叫什麼", "北斗七星"], ["現存世界上體型最大的動物是什麼", "藍鯨"]
+    ]
+};
+
+let gameData = [];
+let currentStage = 0; 
+let score = 0;
+let isRecording = false;
+
+// 隨機抽選類別與題目
+function initGameData() {
+    const categories = [
+        { id: 'poem', name: '唐詩王', icon: '📜' },
+        { id: 'idiom', name: '成語王', icon: '✍️' },
+        { id: 'math', name: '數學王', icon: '🔢' },
+        { id: 'knowledge', name: '百科王', icon: '🌍' }
+    ];
+    
+    const shuffledCat = categories.sort(() => Math.random() - 0.5);
+    const selectedCat = [
+        { id: 'english', name: '英語王', icon: '🔤' },
+        shuffledCat[0],
+        shuffledCat[1]
+    ];
+
+    return selectedCat.map(cat => {
+        const list = questionBank[cat.id];
+        const randomQ = list[Math.floor(Math.random() * list.length)];
+        return {
+            catName: cat.name,
+            icon: cat.icon,
+            prompt: randomQ[0],
+            answer: randomQ[1]
+        };
+    });
+}
+
+// 建立並渲染卡片
+function renderCards() {
+    const cardsArea = document.getElementById('cardsArea');
+    cardsArea.innerHTML = ''; // 清空舊卡片
+    
+    gameData.forEach((data, index) => {
+        const cardBox = document.createElement('div');
+        cardBox.className = 'card-container';
+        cardBox.innerHTML = `
+            <div class="card" id="card-${index}">
+                <div class="card-face card-front">
+                    <div class="icon">${data.icon}</div>
+                    <div class="title">${data.catName}</div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="question-text" id="q-text-${index}">題目載入中...</div>
+                    <div class="result-badge" id="badge-${index}">正確</div>
+                </div>
+            </div>
+        `;
+        cardBox.addEventListener('click', () => triggerCard(index));
+        cardsArea.appendChild(cardBox);
+    });
+}
+
+// 開始與重設遊戲邏輯
+function resetGame() {
+    // 停止正在播放的語音與煙火
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopFireworks();
+    
+    // 初始化數據
+    gameData = initGameData();
+    currentStage = 0;
+    score = 0;
+    isRecording = false;
+    
+    // 隱藏任意門
+    document.getElementById('doorContainer').style.display = 'none';
+    const door = document.getElementById('anywhereDoor');
+    door.classList.remove('open');
+    
+    // 重新渲染與更新介面
+    renderCards();
+    updateUI();
+    document.getElementById('micBtn').disabled = true;
+    updateStatus("遊戲已重設！請點擊第一張牌卡開始新挑戰。");
+}
+
+// TTS 題目語音朗讀
+function speak(text) {
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel(); 
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = currentStage === 0 ? 'en-US' : 'zh-TW';
+        window.speechSynthesis.speak(utterance);
+    }
+}
+
+// 翻牌控制邏輯
+function triggerCard(index) {
+    if (index !== currentStage) {
+        if (index < currentStage) {
+            updateStatus("這張卡片已經挑戰過囉！");
+        } else {
+            updateStatus("請依照順序，先完成目前的牌卡挑戰！");
+        }
+        return;
+    }
+
+    const cardEl = document.getElementById(`card-${index}`);
+    if (cardEl.classList.contains('flipped')) return; 
+
+    cardEl.classList.add('flipped');
+    document.getElementById(`q-text-${index}`).innerText = gameData[index].prompt;
+    
+    document.getElementById('micBtn').disabled = false;
+    updateStatus(`已開啟【${gameData[index].catName}】，請聽題並點擊「開始回答」！`);
+    
+    setTimeout(() => {
+        speak(gameData[index].prompt);
+    }, 400);
+}
+
+function updateStatus(msg) {
+    document.getElementById('statusMsg').innerText = msg;
+}
+
+function updateUI() {
+    const progressPercent = (currentStage / 3) * 100;
+    document.getElementById('progressBar').style.width = `${progressPercent}%`;
+    document.getElementById('scoreBoard').innerText = `目前進度：${currentStage} / 3 | 答對：${score}`;
+}
+
+// 文字相似度判定 (Levenshtein Distance)
+function calcSimilarity(s1, s2) {
+    s1 = s1.toLowerCase().replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '');
+    s2 = s2.toLowerCase().replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '');
+    
+    const m = s1.length, n = s2.length;
+    const dp = Array.from({length: m + 1}, () => Array(n + 1).fill(0));
+    for(let i=0; i<=m; i++) dp[i][0] = i;
+    for(let j=0; j<=n; j++) dp[0][j] = j;
+    
+    for(let i=1; i<=m; i++) {
+        for(let j=1; j<=n; j++) {
+            if(s1[i-1] === s2[j-1]) { 
+                dp[i][j] = dp[i-1][j-1];
+            } else {
+                dp[i][j] = Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]) + 1;
+            }
+        }
+    }
+    const maxLen = Math.max(m, n);
+    if (maxLen === 0) return 100;
+    return ((maxLen - dp[m][n]) / maxLen) * 100;
+}
+
+// 語音辨識 Web Speech API 一次性綁定
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SpeechRecognition) {
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    const micBtn = document.getElementById('micBtn');
+    
+    micBtn.addEventListener('click', () => {
+        if (isRecording) {
+            recognition.stop();
+        } else {
+            recognition.lang = currentStage === 0 ? 'en-US' : 'zh-TW';
+            recognition.start();
+        }
+    });
+
+    recognition.onstart = () => {
+        isRecording = true;
+        micBtn.textContent = '🛑 錄音中...請回答';
+        micBtn.classList.add('recording');
+        updateStatus('正在聆聽您的答案，請說話...');
+    };
+
+    recognition.onend = () => {
+        isRecording = false;
+        micBtn.textContent = '🎤 開始回答';
+        micBtn.classList.remove('recording');
+    };
+
+    recognition.onresult = (event) => {
+        const resultText = event.results[0][0].transcript;
+        const targetAns = gameData[currentStage].answer;
+        const simScore = calcSimilarity(resultText, targetAns);
+        
+        const badge = document.getElementById(`badge-${currentStage}`);
+        const cardBack = badge.parentElement;
+        badge.style.display = 'block';
+        
+        micBtn.disabled = true;
+
+        if (simScore >= 75) {
+            score++;
+            badge.innerText = `正確 (${Math.round(simScore)}%)`;
+            cardBack.classList.add('correct');
+            updateStatus(`太棒了！辨識結果："${resultText}"。回答正確！`);
+        } else {
+            badge.innerText = `答錯 (${Math.round(simScore)}%)`;
+            cardBack.classList.add('wrong');
+            updateStatus(`可惜了！辨識結果："${resultText}"。正確答案是："${targetAns}"`);
+        }
+
+        currentStage++;
+        updateUI();
+
+        if (currentStage === 3) {
+            setTimeout(checkGameEnd, 1200);
+        } else {
+            updateStatus(`請點擊第 ${currentStage + 1} 張牌卡繼續挑戰！`);
+        }
+    };
+
+    recognition.onerror = () => {
+        updateStatus('語音辨識失敗，請再試一次。');
+    };
+
+} else {
+    document.getElementById('statusMsg').innerText = '您的瀏覽器不支援語音辨識，建議使用 Google Chrome。';
+}
+
+// 遊戲結束判定
+function checkGameEnd() {
+    document.getElementById('progressBar').style.width = `100%`;
+    if (score >= 2) {
+        updateStatus('🎉 恭喜通過考驗！答對 2 題以上，成功召喚任意門！');
+        document.getElementById('doorContainer').style.display = 'block';
+        startFireworks(); 
+    } else {
+        updateStatus(`挑戰結束！成功答對 ${score} 題。未達 2 題，點擊「再次挑戰」再試一次吧！`);
+    }
+}
+
+// 綁定再次挑戰按鈕
+document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+// 任意門點擊與跳轉
+const door = document.getElementById('anywhereDoor');
+door.addEventListener('click', () => {
+    door.classList.add('open');
+    setTimeout(() => {
+        window.open('file:///C:/pjes/index01.html', '_blank');
+    }, 1000);
+});
+
+// --- Canvas 煙火動畫特效 ---
+const canvas = document.getElementById('fwCanvas');
+const ctx = canvas.getContext('2d');
+let fireworks = [];
+let animationFrameId = null;
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x; this.y = y; this.color = color;
+        this.radius = Math.random() * 2 + 1;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 2;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.alpha = 1;
+        this.decay = Math.random() * 0.015 + 0.015;
+    }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+        ctx.restore();
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += 0.05; 
+        this.alpha -= this.decay;
+    }
+}
+
+function createFirework() {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * (canvas.height * 0.5);
+    const colors = ['#ff5c8a', '#00e5ff', '#ffd700', '#ff3d00', '#00e676', '#ffffff'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 40; i++) {
+        fireworks.push(new Particle(x, y, color));
+    }
+}
+
+function animateFireworks() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (Math.random() < 0.05) createFirework();
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+        fireworks[i].update();
+        fireworks[i].draw();
+        if (fireworks[i].alpha <= 0) fireworks.splice(i, 1);
+    }
+    animationFrameId = requestAnimationFrame(animateFireworks);
+}
+
+function startFireworks() {
+    if(!animationFrameId) animateFireworks();
+}
+
+function stopFireworks() {
+    if(animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    fireworks = [];
+}
+
+// 首次載入自動初始化
+window.onload = resetGame;
+</script>
+
+</body>
+</html>
